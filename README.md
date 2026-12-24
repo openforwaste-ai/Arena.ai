@@ -8,6 +8,7 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - JavaScript and DOM storage enabled for the Arena web app
 - Android back button navigates WebView history
 - WebView state is restored after recreation
+- Keyboard insets keep the bottom input visible while typing
 
 ## Build the APK with GitHub Actions
 

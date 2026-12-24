@@ -11,14 +11,19 @@ import android.view.WindowInsetsController
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 
 /** A minimal full-screen WebView app for the Arena web experience. */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private lateinit var root: FrameLayout
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
         enterFullScreen()
 
         webView = WebView(this)
@@ -30,13 +35,45 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
-        setContentView(
+
+        root = FrameLayout(this)
+        root.addView(
             webView,
-            ViewGroup.LayoutParams(
+            FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
+        setContentView(root)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val statusBarsVisible = insets.isVisible(WindowInsets.Type.statusBars())
+                val navigationBarsVisible = insets.isVisible(WindowInsets.Type.navigationBars())
+                val keyboardVisible = insets.isVisible(WindowInsets.Type.ime())
+
+                val topInset = if (statusBarsVisible) {
+                    insets.getInsets(WindowInsets.Type.statusBars()).top
+                } else {
+                    0
+                }
+                val navigationBottom = if (navigationBarsVisible) {
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    0
+                }
+                val keyboardBottom = if (keyboardVisible) {
+                    insets.getInsets(WindowInsets.Type.ime()).bottom
+                } else {
+                    0
+                }
+
+                // Keep the Arena input above the keyboard instead of behind it.
+                view.setPadding(0, topInset, 0, maxOf(navigationBottom, keyboardBottom))
+                insets
+            }
+            root.requestApplyInsets()
+        }
 
         val restored = savedInstanceState?.let { webView.restoreState(it) }
         if (restored == null) {
@@ -71,6 +108,9 @@ class MainActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             enterFullScreen()
+            if (::root.isInitialized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                root.requestApplyInsets()
+            }
         }
     }
 
@@ -83,13 +123,12 @@ class MainActivity : Activity() {
                     WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         } else {
+            // Avoid layout flags here so adjustResize can move the web content
+            // when the keyboard opens on older Android versions.
             window.decorView.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 )
         }
     }
