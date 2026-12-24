@@ -72,7 +72,11 @@ class MainActivity : Activity() {
                 }
 
                 // Keep the Arena input above the keyboard instead of behind it.
-                view.setPadding(0, topInset, 0, maxOf(navigationBottom, keyboardBottom))
+                // Avoid a redundant layout pass when the insets have not changed.
+                val bottomInset = maxOf(navigationBottom, keyboardBottom)
+                if (view.paddingTop != topInset || view.paddingBottom != bottomInset) {
+                    view.setPadding(0, topInset, 0, bottomInset)
+                }
                 insets
             }
             root.requestApplyInsets()
@@ -109,6 +113,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::webView.isInitialized) {
             webView.stopLoading()
+            (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
         super.onDestroy()
