@@ -9,6 +9,8 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - Android back button navigates WebView history
 - WebView state is restored after recreation
 - Keyboard insets keep the bottom input visible while typing
+- Arena column launcher icon
+- Comprehensive ad/tracker blocking using a bundled list of 91,976 domains
 
 ## Build the APK with GitHub Actions
 
@@ -46,3 +48,4 @@ app/build/outputs/apk/debug/app-debug.apk
 - An internet connection is required.
 - Arena web may require an account and may have its own usage limits. This wrapper does not provide free unlimited AI usage.
 - This is intentionally a WebView wrapper, not a native Arena API client.
+- The ad blocker uses a StevenBlack/hosts-derived domain list and allows Arena's own domains. It is comprehensive network filtering, but no WebView blocker can guarantee removal of every ad or match Brave exactly.

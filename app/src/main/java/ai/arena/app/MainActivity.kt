@@ -10,7 +10,6 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 
 /** A minimal full-screen WebView app for the Arena web experience. */
@@ -33,7 +32,7 @@ class MainActivity : Activity() {
             loadsImagesAutomatically = true
             mediaPlaybackRequiresUserGesture = false
         }
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = ArenaWebViewClient()
         webView.webChromeClient = WebChromeClient()
 
         root = FrameLayout(this)
@@ -74,6 +73,9 @@ class MainActivity : Activity() {
             }
             root.requestApplyInsets()
         }
+
+        // Load the comprehensive blocklist before the first Arena page request.
+        AdBlocker.load(applicationContext)
 
         val restored = savedInstanceState?.let { webView.restoreState(it) }
         if (restored == null) {
