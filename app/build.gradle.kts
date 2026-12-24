@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -116,7 +118,7 @@ dependencies {
  * Used only to inject a fallback default API key at build time.
  */
 fun getLocalProperty(key: String): String? {
-    val props = java.util.Properties()
+    val props = Properties()
     val file = rootProject.file("local.properties")
     if (file.exists()) {
         file.inputStream().use { props.load(it) }
