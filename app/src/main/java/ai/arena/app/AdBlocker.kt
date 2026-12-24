@@ -7,7 +7,6 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
-import java.io.IOException
 import java.util.Locale
 
 /** WebView request filtering backed by the bundled comprehensive domain list. */
@@ -59,17 +58,22 @@ internal object AdBlocker {
     fun load(context: Context) {
         if (loaded) return
         try {
-            val domains = context.assets.open("adblock_domains.txt").bufferedReader().use { reader ->
-                reader.lineSequence()
-                    .map { it.trim().lowercase(Locale.ROOT) }
-                    .filter { it.isNotEmpty() && !it.startsWith("#") }
-                    .toSet()
+            val domains = HashSet<String>(100_000)
+            context.assets.open("adblock_domains.txt").bufferedReader().use { reader ->
+                reader.forEachLine { line ->
+                    val domain = line.trim()
+                    if (domain.isNotEmpty() && !domain.startsWith("#")) {
+                        domains.add(domain)
+                    }
+                }
             }
             if (domains.isNotEmpty()) {
                 blockedDomains = domains
             }
-        } catch (_: IOException) {
-            // Keep the fallback list rather than disabling filtering.
+        } catch (_: Exception) {
+            // Keep the fallback list rather than disabling filtering or crashing startup.
+        } catch (_: OutOfMemoryError) {
+            // The full list is optional; retain the small fallback on low-memory devices.
         }
         loaded = true
     }

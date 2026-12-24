@@ -74,8 +74,8 @@ class MainActivity : Activity() {
             root.requestApplyInsets()
         }
 
-        // Load the comprehensive blocklist before the first Arena page request.
-        AdBlocker.load(applicationContext)
+        // Load the comprehensive blocklist off the UI thread so startup is not blocked.
+        Thread { AdBlocker.load(applicationContext) }.start()
 
         val restored = savedInstanceState?.let { webView.restoreState(it) }
         if (restored == null) {
