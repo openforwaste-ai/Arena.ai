@@ -96,7 +96,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
     // Networking (Arena API is OpenAI-compatible)
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
