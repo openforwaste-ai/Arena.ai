@@ -13,7 +13,14 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /** WebView request filtering backed by the bundled comprehensive domain list. */
-internal class ArenaWebViewClient : WebViewClient() {
+internal class ArenaWebViewClient(
+    private val onPageFinished: (WebView?, String?) -> Unit = { _, _ -> },
+) : WebViewClient() {
+    override fun onPageFinished(view: WebView?, url: String?) {
+        super.onPageFinished(view, url)
+        onPageFinished(view, url)
+    }
+
     override fun shouldInterceptRequest(
         view: WebView?,
         request: WebResourceRequest?,

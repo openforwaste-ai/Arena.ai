@@ -12,6 +12,8 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - Arena column launcher icon
 - Comprehensive ad/tracker blocking using a pre-sorted binary index of 91,976 domains
 - Cached host filtering and reduced redundant layout work for smoother WebView transitions
+- **Colour** button with preset, RGB, and hex background colour picker; the choice is saved on the device
+- Reset restores the original background; Arena page theming is best-effort because the external site controls its own styles
 
 ## Build the APK with GitHub Actions
 
