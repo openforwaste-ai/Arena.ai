@@ -38,25 +38,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Optionally inject Arena API key from GitHub secret
-        env:
-          ARENA_API_KEY: ${{ secrets.ARENA_API_KEY }}
-        run: |
-          if [ -n "$ARENA_API_KEY" ]; then
-            printf 'ARENA_API_KEY=%s\n' "$ARENA_API_KEY" > local.properties
-          fi
-
       - name: Build debug APK
-        run: |
-          set +e
-          ./gradlew assembleDebug --no-daemon --stacktrace --console=plain > build-output.log 2>&1
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            grep -A 8 -E '(^e: |error:|FAILURE:|What went wrong|Caused by:)' build-output.log \
-              | while IFS= read -r line; do printf '::error::%s\n' "$line"; done || true
-          fi
-          exit "$status"
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
