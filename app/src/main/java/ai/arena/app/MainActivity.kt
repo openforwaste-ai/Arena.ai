@@ -21,7 +21,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
+            try {
+                window.setDecorFitsSystemWindows(false)
+            } catch (_: Exception) {
+                // Keep the normal window if the device rejects edge-to-edge mode.
+            }
         }
         enterFullScreen()
 
@@ -77,7 +81,11 @@ class MainActivity : Activity() {
         // Load the comprehensive blocklist off the UI thread so startup is not blocked.
         Thread { AdBlocker.load(applicationContext) }.start()
 
-        val restored = savedInstanceState?.let { webView.restoreState(it) }
+        val restored = try {
+            savedInstanceState?.let { webView.restoreState(it) }
+        } catch (_: Exception) {
+            null
+        }
         if (restored == null) {
             webView.loadUrl(ARENA_URL)
         }
@@ -111,27 +119,35 @@ class MainActivity : Activity() {
         if (hasFocus) {
             enterFullScreen()
             if (::root.isInitialized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                root.requestApplyInsets()
+                try {
+                    root.requestApplyInsets()
+                } catch (_: Exception) {
+                    // Ignore inset refresh failures on device-specific builds.
+                }
             }
         }
     }
 
     @Suppress("DEPRECATION")
     private fun enterFullScreen() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.apply {
-                hide(WindowInsets.Type.systemBars())
-                systemBarsBehavior =
-                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.apply {
+                    hide(WindowInsets.Type.systemBars())
+                    systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                // Avoid layout flags here so adjustResize can move the web content
+                // when the keyboard opens on older Android versions.
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    )
             }
-        } else {
-            // Avoid layout flags here so adjustResize can move the web content
-            // when the keyboard opens on older Android versions.
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                )
+        } catch (_: Exception) {
+            // Immersive mode is optional; keep the normal window if it fails.
         }
     }
 

@@ -7,6 +7,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
+import java.util.Arrays
 import java.util.Locale
 
 /** WebView request filtering backed by the bundled comprehensive domain list. */
@@ -18,7 +19,6 @@ internal class ArenaWebViewClient : WebViewClient() {
         val url = request?.url?.toString() ?: return null
         if (!AdBlocker.shouldBlock(url)) return null
 
-        // Return an empty response for blocked requests without affecting Arena's own domains.
         return WebResourceResponse(
             "text/plain",
             "UTF-8",
@@ -47,33 +47,46 @@ internal object AdBlocker {
 
     private val allowedDomains = setOf("arena.ai")
 
+    /*
+     * Store 64-bit hashes instead of retaining 90,000 strings. This keeps the
+     * comprehensive list small in memory and avoids startup memory pressure.
+     */
     @Volatile
-    private var blockedDomains: Set<String> = fallbackDomains
+    private var blockedHashes: LongArray = fallbackDomains
+        .map { hashDomain(it) }
+        .toLongArray()
+        .also { Arrays.sort(it) }
 
     @Volatile
     private var loaded = false
 
-    /** Loads the bundled list once. The small fallback list remains available if reading fails. */
     @Synchronized
     fun load(context: Context) {
         if (loaded) return
         try {
-            val domains = HashSet<String>(100_000)
+            var hashes = LongArray(100_000)
+            var count = 0
             context.assets.open("adblock_domains.txt").bufferedReader().use { reader ->
                 reader.forEachLine { line ->
                     val domain = line.trim()
                     if (domain.isNotEmpty() && !domain.startsWith("#")) {
-                        domains.add(domain)
+                        if (count == hashes.size) {
+                            hashes = hashes.copyOf(hashes.size * 2)
+                        }
+                        hashes[count] = hashDomain(domain)
+                        count++
                     }
                 }
             }
-            if (domains.isNotEmpty()) {
-                blockedDomains = domains
+            if (count > 0) {
+                val sorted = hashes.copyOf(count)
+                Arrays.sort(sorted)
+                blockedHashes = sorted
             }
         } catch (_: Exception) {
-            // Keep the fallback list rather than disabling filtering or crashing startup.
+            // Keep the fallback hashes if the asset cannot be read.
         } catch (_: OutOfMemoryError) {
-            // The full list is optional; retain the small fallback on low-memory devices.
+            // Keep the fallback hashes on low-memory devices.
         }
         loaded = true
     }
@@ -86,10 +99,19 @@ internal object AdBlocker {
 
         // Never block Arena's own site or API subdomains.
         if (matchesAny(host, allowedDomains)) return false
-        return matchesAny(host, blockedDomains)
+
+        var candidate = host
+        while (true) {
+            if (containsHash(candidate)) return true
+            val dot = candidate.indexOf('.')
+            if (dot < 0) return false
+            candidate = candidate.substring(dot + 1)
+        }
     }
 
-    /** Checks the exact host and each parent domain with hash lookups, not a linear scan. */
+    private fun containsHash(domain: String): Boolean =
+        Arrays.binarySearch(blockedHashes, hashDomain(domain)) >= 0
+
     private fun matchesAny(host: String, domains: Set<String>): Boolean {
         var candidate = host
         while (true) {
@@ -98,5 +120,14 @@ internal object AdBlocker {
             if (dot < 0) return false
             candidate = candidate.substring(dot + 1)
         }
+    }
+
+    /** FNV-1a 64-bit hash, computed consistently for list entries and requested hosts. */
+    private fun hashDomain(domain: String): Long {
+        var hash = 0xcbf29ce484222325uL.toLong()
+        for (char in domain) {
+            hash = (hash xor char.code.toLong()) * 0x100000001b3L
+        }
+        return hash
     }
 }
