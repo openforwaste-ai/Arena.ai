@@ -7,18 +7,10 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - Full-screen WebView
 - JavaScript and DOM storage enabled for the Arena web app
 - Android back button navigates WebView history
-- Arena reloads safely after recreation without restoring incompatible WebView state
+- WebView state is restored after recreation
 - Keyboard insets keep the bottom input visible while typing
 - Arena column launcher icon
-- Comprehensive ad/tracker blocking using a pre-sorted binary index of 91,976 domains
-- Cached host filtering and reduced redundant layout work for smoother WebView transitions
-- **Settings → Themes** with Current web, System, Light, Dark, and Custom options
-- Circular, theme-matched settings pill in a dedicated header that does not cover Arena content
-- Custom colour picker with presets, RGB sliders, and hex input; the choice is saved on the device
-- Current web is the safe default and removes theme overrides; Arena page theming is best-effort because the external site controls its own styles
-- **Settings → Tools → Attachment converter** for common MP4/GIF conversion, compression, full-duration parts, and saving outputs to a chosen folder
-- The converter does not upload automatically and cannot guarantee every file format; unsupported files/codecs are reported in its status screen
-- Conversion uses a community-maintained FFmpegKit package; codec support and output size depend on the input and device
+- Comprehensive ad/tracker blocking using a bundled list of 91,976 domains
 
 ## Build the APK with GitHub Actions
 
@@ -56,4 +48,4 @@ app/build/outputs/apk/debug/app-debug.apk
 - An internet connection is required.
 - Arena web may require an account and may have its own usage limits. This wrapper does not provide free unlimited AI usage.
 - This is intentionally a WebView wrapper, not a native Arena API client.
-- The ad blocker uses a StevenBlack/hosts-derived domain list, stored as a pre-sorted 64-bit hash index to avoid parsing and sorting it at runtime. It allows Arena's own domains. It is comprehensive network filtering, but no WebView blocker can guarantee removal of every ad or match Brave exactly.
+- The ad blocker uses a StevenBlack/hosts-derived domain list and allows Arena's own domains. It is comprehensive network filtering, but no WebView blocker can guarantee removal of every ad or match Brave exactly.
