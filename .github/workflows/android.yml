@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
-  checks: write
 
 jobs:
   build:
@@ -41,26 +39,7 @@ jobs:
             "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build debug APK
-        run: |
-          set +e
-          ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/arena-build.log 2>&1
-          status=$?
-          tail -n 80 /tmp/arena-build.log
-          exit $status
-
-      - name: Publish compiler diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          job_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[0].id')
-          python3 - <<'PY' > /tmp/arena-check-run.json
-          import json
-          log = open('/tmp/arena-build.log').read()[-16000:]
-          print(json.dumps({'output': {'title': 'Build failed', 'summary': 'Compiler diagnostics', 'text': log}}))
-          PY
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$job_id" --input /tmp/arena-check-run.json --silent
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

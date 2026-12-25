@@ -17,6 +17,7 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - Current web is the safe default and removes theme overrides; Arena page theming is best-effort because the external site controls its own styles
 - **Settings → Tools → Attachment converter** for common MP4/GIF conversion, compression, full-duration parts, and saving outputs to a chosen folder
 - The converter does not upload automatically and cannot guarantee every file format; unsupported files/codecs are reported in its status screen
+- Conversion uses a community-maintained FFmpegKit package; codec support and output size depend on the input and device
 
 ## Build the APK with GitHub Actions
 
