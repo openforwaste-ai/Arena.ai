@@ -223,10 +223,10 @@ class ConverterActivity : Activity() {
         if (input.length() == 0L) throw IOException("The selected file is empty")
 
         val mime = contentResolver.getType(uri)
-        val alreadySupported = input.length() <= MAX_BYTES && when (format) {
+        val alreadySupported = input.length() <= MAX_BYTES && (when (format) {
             OutputFormat.MP4 -> mime == "video/mp4"
             OutputFormat.GIF -> mime == "image/gif"
-        }
+        })
         val baseName = "arena_${System.currentTimeMillis()}"
         if (alreadySupported) {
             val directOutput = File(workDir, "$baseName.${format.extension}")
@@ -420,14 +420,13 @@ class ConverterActivity : Activity() {
     }
 
     private fun queryValue(uri: Uri, column: String): String? {
-        var cursor: Cursor? = contentResolver.query(uri, arrayOf(column), null, null, null)
+        val cursor: Cursor? = contentResolver.query(uri, arrayOf(column), null, null, null)
         return try {
             if (cursor != null && cursor.moveToFirst()) cursor.getString(0) else null
         } catch (_: Exception) {
             null
         } finally {
             cursor?.close()
-            cursor = null
         }
     }
 
