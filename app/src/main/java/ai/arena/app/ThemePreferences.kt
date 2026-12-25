@@ -28,8 +28,8 @@ internal object ThemePreferences {
 
     fun mode(context: Context): String {
         return try {
-            val value = preferences(context).getString(KEY_MODE, MODE_CURRENT)
-            if (value in MODES) value else MODE_CURRENT
+            val value: String? = preferences(context).getString(KEY_MODE, MODE_CURRENT)
+            if (value != null && value in MODES) value else MODE_CURRENT
         } catch (_: Exception) {
             MODE_CURRENT
         }

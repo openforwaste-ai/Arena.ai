@@ -63,9 +63,10 @@ class SettingsActivity : Activity() {
         group.check(modeButtons[initialIndex].id)
         group.setOnCheckedChangeListener { _, checkedId ->
             val checked = modeButtons.firstOrNull { it.id == checkedId }
-                ?: return@setOnCheckedChangeListener
-            selectedMode = checked.tag as String
-            updateCustomSection()
+            if (checked != null) {
+                selectedMode = checked.tag as String
+                updateCustomSection()
+            }
         }
         content.addView(group)
 
