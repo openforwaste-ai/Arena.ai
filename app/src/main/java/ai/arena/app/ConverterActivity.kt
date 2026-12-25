@@ -18,8 +18,6 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import com.arthenica.ffmpegkit.FFmpegKit
-import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -274,25 +272,13 @@ class ConverterActivity : Activity() {
         startSeconds: Double? = null,
         durationSeconds: Double? = null,
     ) {
-        val seek = startSeconds?.let { " -ss ${seconds(it)}" } ?: ""
-        val length = durationSeconds?.let { " -t ${seconds(it)}" } ?: ""
-        val inputArg = quote(input.absolutePath)
-        val outputArg = quote(output.absolutePath)
-        val command = when (format) {
-            OutputFormat.MP4 ->
-                "ffmpeg -y$seek -i $inputArg$length -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 128k -movflags +faststart $outputArg"
-            OutputFormat.GIF ->
-                "ffmpeg -y$seek -i $inputArg$length -vf \"fps=6,scale=360:-2:flags=lanczos\" -loop 0 $outputArg"
-        }
-        var session = FFmpegKit.execute(command)
-        if (!ReturnCode.isSuccess(session.getReturnCode()) && format == OutputFormat.MP4) {
-            // Some devices/packages do not include libx264; MPEG-4 MP4 is a fallback.
-            val fallback = "ffmpeg -y$seek -i $inputArg$length -c:v mpeg4 -q:v 5 -c:a aac -b:a 128k -movflags +faststart $outputArg"
-            session = FFmpegKit.execute(fallback)
-        }
-        if (!ReturnCode.isSuccess(session.getReturnCode())) {
-            throw IOException("Unsupported file format or codec")
-        }
+        FfmpegConverter.execute(
+            input,
+            output,
+            format.extension,
+            startSeconds,
+            durationSeconds,
+        )
     }
 
     private fun splitInput(
@@ -430,10 +416,6 @@ class ConverterActivity : Activity() {
         }
     }
 
-    private fun quote(path: String): String = "\"${path.replace("\"", "\\\"")}\""
-
-    private fun seconds(value: Double): String = String.format(Locale.ROOT, "%.3f", value)
-
     private fun formatBytes(bytes: Long): String {
         if (bytes <= 0L) return "unknown size"
         val units = arrayOf("B", "KB", "MB", "GB")
@@ -464,7 +446,7 @@ class ConverterActivity : Activity() {
     override fun onDestroy() {
         if (converting) {
             try {
-                FFmpegKit.cancel()
+                FfmpegConverter.cancel()
             } catch (_: Throwable) {
                 // Native cleanup must not crash activity destruction.
             }

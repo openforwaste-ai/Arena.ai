@@ -7,12 +7,13 @@ A simple full-screen Android app that opens [arena.ai](https://arena.ai) in a We
 - Full-screen WebView
 - JavaScript and DOM storage enabled for the Arena web app
 - Android back button navigates WebView history
-- WebView state is restored after recreation
+- Arena reloads safely after recreation without restoring incompatible WebView state
 - Keyboard insets keep the bottom input visible while typing
 - Arena column launcher icon
 - Comprehensive ad/tracker blocking using a pre-sorted binary index of 91,976 domains
 - Cached host filtering and reduced redundant layout work for smoother WebView transitions
 - **Settings → Themes** with Current web, System, Light, Dark, and Custom options
+- Circular, theme-matched settings pill in a dedicated header that does not cover Arena content
 - Custom colour picker with presets, RGB sliders, and hex input; the choice is saved on the device
 - Current web is the safe default and removes theme overrides; Arena page theming is best-effort because the external site controls its own styles
 - **Settings → Tools → Attachment converter** for common MP4/GIF conversion, compression, full-duration parts, and saving outputs to a chosen folder

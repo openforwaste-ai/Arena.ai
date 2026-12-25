@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,14 +17,17 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import java.util.Locale
 
 /** A minimal full-screen WebView app for the Arena web experience. */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private lateinit var root: FrameLayout
+    private lateinit var root: LinearLayout
+    private lateinit var settingsHeader: FrameLayout
+    private lateinit var settingsButton: TextView
     private var themeMode = ThemePreferences.MODE_CURRENT
     private var customColor = Color.WHITE
 
@@ -59,12 +63,24 @@ class MainActivity : Activity() {
         }
         webView.webChromeClient = WebChromeClient()
 
-        root = FrameLayout(this)
+        // The settings pill gets its own header instead of covering Arena content.
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        settingsHeader = FrameLayout(this)
+        root.addView(
+            settingsHeader,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(52),
+            ),
+        )
         root.addView(
             webView,
-            FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
             ),
         )
         setContentView(root)
@@ -107,28 +123,28 @@ class MainActivity : Activity() {
         // Load the comprehensive blocklist off the UI thread so startup is not blocked.
         Thread { AdBlocker.load(applicationContext) }.start()
 
-        val restored = try {
-            savedInstanceState?.let { webView.restoreState(it) }
-        } catch (_: Exception) {
-            null
-        }
-        if (restored == null) {
-            webView.loadUrl(ARENA_URL)
-        }
+        // Always start a fresh Arena page. Restoring old WebView state can crash
+        // after an app update or when the saved page belongs to another client.
+        webView.loadUrl(ARENA_URL)
     }
 
-    /** A small overflow/settings entry; the old floating Colour button is removed. */
+    /** A circular, theme-matched settings pill in a dedicated non-overlapping header. */
     @Suppress("DEPRECATION")
     private fun addSettingsButton() {
-        val button = Button(this).apply {
+        settingsButton = TextView(this).apply {
             text = "\u22EE"
             textSize = 20f
+            gravity = Gravity.CENTER
             contentDescription = "Settings"
-            setTextColor(Color.BLACK)
-            setBackgroundColor(Color.argb(180, 255, 255, 255))
-            minimumWidth = 0
-            minimumHeight = 0
-            setPadding(0, 0, 0, 0)
+            isClickable = true
+            isFocusable = true
+            layoutParams = FrameLayout.LayoutParams(
+                dp(40),
+                dp(40),
+                Gravity.END or Gravity.CENTER_VERTICAL,
+            ).apply {
+                rightMargin = dp(12)
+            }
             setOnClickListener {
                 startActivityForResult(
                     Intent(this@MainActivity, SettingsActivity::class.java),
@@ -136,15 +152,7 @@ class MainActivity : Activity() {
                 )
             }
         }
-        val params = FrameLayout.LayoutParams(
-            dp(44),
-            dp(44),
-            Gravity.TOP or Gravity.END,
-        ).apply {
-            topMargin = dp(12)
-            rightMargin = dp(12)
-        }
-        root.addView(button, params)
+        settingsHeader.addView(settingsButton)
     }
 
     private fun loadThemePreferences() {
@@ -172,13 +180,41 @@ class MainActivity : Activity() {
     private fun applyThemeToViews() {
         if (!::root.isInitialized || !::webView.isInitialized) return
         val color = resolvedColor()
+        val headerColor = if (themeMode == ThemePreferences.MODE_CURRENT) {
+            if (isSystemDark()) Color.rgb(17, 24, 39) else Color.WHITE
+        } else {
+            color
+        }
         try {
-            root.setBackgroundColor(color)
-            webView.setBackgroundColor(color)
-            window.setBackgroundDrawable(ColorDrawable(color))
+            root.setBackgroundColor(headerColor)
+            if (::settingsHeader.isInitialized) settingsHeader.setBackgroundColor(headerColor)
+            webView.setBackgroundColor(if (themeMode == ThemePreferences.MODE_CURRENT) Color.WHITE else color)
+            window.setBackgroundDrawable(ColorDrawable(headerColor))
+            updateSettingsButton(headerColor)
         } catch (_: Exception) {
             // Optional theming must not prevent the WebView from opening.
         }
+    }
+
+    private fun updateSettingsButton(background: Int) {
+        if (!::settingsButton.isInitialized) return
+        val dark = isDark(background)
+        val pillColor = if (dark) Color.rgb(45, 55, 72) else Color.rgb(239, 246, 255)
+        settingsButton.setTextColor(if (dark) Color.WHITE else Color.BLACK)
+        settingsButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(20).toFloat()
+            setColor(pillColor)
+        }
+    }
+
+    private fun isDark(color: Int): Boolean {
+        val luminance = (
+            0.299 * Color.red(color) +
+                0.587 * Color.green(color) +
+                0.114 * Color.blue(color)
+            ) / 255.0
+        return luminance < 0.5
     }
 
     private fun applyThemeToWebPage() {
@@ -245,13 +281,6 @@ class MainActivity : Activity() {
             webView.goBack()
         } else {
             super.onBackPressed()
-        }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        if (::webView.isInitialized) {
-            webView.saveState(outState)
         }
     }
 

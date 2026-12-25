@@ -81,7 +81,13 @@ class SettingsActivity : Activity() {
         val converterButton = Button(this).apply {
             text = "Attachment converter"
             setOnClickListener {
-                startActivity(Intent(this@SettingsActivity, ConverterActivity::class.java))
+                // Resolve the optional converter only when the user opens it.
+                startActivity(
+                    Intent().setClassName(
+                        this@SettingsActivity,
+                        "ai.arena.app.ConverterActivity",
+                    ),
+                )
             }
         }
         content.addView(converterButton)
