@@ -2,6 +2,8 @@ package ai.arena.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -22,15 +24,13 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var root: FrameLayout
-    private var backgroundColor = Color.WHITE
-    private var hasCustomBackground = false
+    private var themeMode = ThemePreferences.MODE_CURRENT
+    private var customColor = Color.WHITE
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-        hasCustomBackground = preferences.contains(KEY_BACKGROUND_COLOR)
-        backgroundColor = preferences.getInt(KEY_BACKGROUND_COLOR, Color.WHITE)
+        loadThemePreferences()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 window.setDecorFitsSystemWindows(false)
@@ -47,19 +47,19 @@ class MainActivity : Activity() {
             loadsImagesAutomatically = true
             mediaPlaybackRequiresUserGesture = false
         }
-        webView.webViewClient = ArenaWebViewClient { _, url ->
-            if (isArenaUrl(url)) {
-                applyBackgroundToWebPage()
+        webView.webViewClient = ArenaWebViewClient { view, url ->
+            try {
+                if (themeMode != ThemePreferences.MODE_CURRENT && isArenaUrl(url)) {
+                    // Defer optional page styling until the WebView callback is complete.
+                    view?.post { applyThemeToWebPage() }
+                }
+            } catch (_: Exception) {
+                // Theming must never interrupt Arena page loading.
             }
         }
         webView.webChromeClient = WebChromeClient()
 
         root = FrameLayout(this)
-        root.setBackgroundColor(backgroundColor)
-        if (hasCustomBackground) {
-            webView.setBackgroundColor(backgroundColor)
-            window.setBackgroundDrawable(ColorDrawable(backgroundColor))
-        }
         root.addView(
             webView,
             FrameLayout.LayoutParams(
@@ -68,7 +68,8 @@ class MainActivity : Activity() {
             ),
         )
         setContentView(root)
-        addColourButton()
+        addSettingsButton()
+        applyThemeToViews()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             root.setOnApplyWindowInsetsListener { view, insets ->
@@ -114,24 +115,29 @@ class MainActivity : Activity() {
         if (restored == null) {
             webView.loadUrl(ARENA_URL)
         }
-        if (hasCustomBackground) {
-            applyBackgroundToWebPage()
-        }
     }
 
-    private fun addColourButton() {
+    /** A small overflow/settings entry; the old floating Colour button is removed. */
+    @Suppress("DEPRECATION")
+    private fun addSettingsButton() {
         val button = Button(this).apply {
-            text = "Colour"
-            textSize = 12f
-            contentDescription = "Customise background colour"
+            text = "\u22EE"
+            textSize = 20f
+            contentDescription = "Settings"
             setTextColor(Color.BLACK)
-            setBackgroundColor(Color.argb(230, 255, 255, 255))
+            setBackgroundColor(Color.argb(180, 255, 255, 255))
             minimumWidth = 0
             minimumHeight = 0
-            setOnClickListener { showColourPicker() }
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                startActivityForResult(
+                    Intent(this@MainActivity, SettingsActivity::class.java),
+                    REQUEST_SETTINGS,
+                )
+            }
         }
         val params = FrameLayout.LayoutParams(
-            dp(76),
+            dp(44),
             dp(44),
             Gravity.TOP or Gravity.END,
         ).apply {
@@ -141,80 +147,73 @@ class MainActivity : Activity() {
         root.addView(button, params)
     }
 
-    private fun showColourPicker() {
-        ColorPickerDialog(
-            context = this,
-            initialColor = backgroundColor,
-            onApply = { saveBackgroundColor(it) },
-            onReset = { resetBackgroundColor() },
-        ).show()
+    private fun loadThemePreferences() {
+        themeMode = ThemePreferences.mode(this)
+        customColor = ThemePreferences.customColor(this)
     }
 
-    private fun saveBackgroundColor(color: Int) {
-        backgroundColor = color
-        hasCustomBackground = true
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_BACKGROUND_COLOR, color)
-            .apply()
-        applyBackgroundToViews()
-        applyBackgroundToWebPage()
-    }
-
-    private fun resetBackgroundColor() {
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-            .edit()
-            .remove(KEY_BACKGROUND_COLOR)
-            .apply()
-        hasCustomBackground = false
-        backgroundColor = Color.WHITE
-        applyBackgroundToViews()
-        removeBackgroundFromWebPage()
-    }
-
-    private fun applyBackgroundToViews() {
-        if (!::root.isInitialized || !::webView.isInitialized) return
-        root.setBackgroundColor(backgroundColor)
-        webView.setBackgroundColor(backgroundColor)
-        window.setBackgroundDrawable(ColorDrawable(backgroundColor))
-    }
-
-    private fun applyBackgroundToWebPage() {
-        if (!hasCustomBackground || !::webView.isInitialized) return
-        val hex = String.format(Locale.ROOT, "#%06X", backgroundColor and 0xFFFFFF)
-        val script = """
-            (function() {
-              var id = 'arena-ai-custom-background';
-              var style = document.getElementById(id);
-              if (!style) {
-                style = document.createElement('style');
-                style.id = id;
-                (document.head || document.documentElement).appendChild(style);
-              }
-              style.textContent = 'html, body, #root, #__next { background-color: $hex !important; }';
-              return true;
-            })();
-        """.trimIndent()
-        try {
-            webView.evaluateJavascript(script, null)
-        } catch (_: Exception) {
-            // The page may still be loading; onPageFinished will retry.
+    private fun resolvedColor(): Int {
+        return when (themeMode) {
+            ThemePreferences.MODE_SYSTEM -> {
+                if (isSystemDark()) Color.rgb(17, 24, 39) else Color.WHITE
+            }
+            ThemePreferences.MODE_LIGHT -> Color.WHITE
+            ThemePreferences.MODE_DARK -> Color.rgb(17, 24, 39)
+            ThemePreferences.MODE_CUSTOM -> customColor
+            else -> Color.WHITE
         }
     }
 
-    private fun removeBackgroundFromWebPage() {
-        if (!::webView.isInitialized) return
-        val script = """
-            (function() {
-              var style = document.getElementById('arena-ai-custom-background');
-              if (style && style.parentNode) style.parentNode.removeChild(style);
-              return true;
-            })();
-        """.trimIndent()
+    private fun isSystemDark(): Boolean {
+        val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return nightMode == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun applyThemeToViews() {
+        if (!::root.isInitialized || !::webView.isInitialized) return
+        val color = resolvedColor()
         try {
+            root.setBackgroundColor(color)
+            webView.setBackgroundColor(color)
+            window.setBackgroundDrawable(ColorDrawable(color))
+        } catch (_: Exception) {
+            // Optional theming must not prevent the WebView from opening.
+        }
+    }
+
+    private fun applyThemeToWebPage() {
+        if (!::webView.isInitialized) return
+        try {
+            val script = if (themeMode == ThemePreferences.MODE_CURRENT) {
+                """
+                (function() {
+                  var style = document.getElementById('arena-ai-custom-background');
+                  if (style && style.parentNode) style.parentNode.removeChild(style);
+                  return true;
+                })();
+                """.trimIndent()
+            } else {
+                val hex = ThemePreferences.formatHex(resolvedColor())
+                """
+                (function() {
+                  var id = 'arena-ai-custom-background';
+                  var style = document.getElementById(id);
+                  if (!style) {
+                    style = document.createElement('style');
+                    style.id = id;
+                    var parent = document.head || document.documentElement;
+                    if (parent) parent.appendChild(style);
+                  }
+                  if (style.parentNode) {
+                    style.textContent = 'html, body, #root, #__next { background-color: $hex !important; }';
+                  }
+                  return true;
+                })();
+                """.trimIndent()
+            }
             webView.evaluateJavascript(script, null)
         } catch (_: Exception) {
-            // Ignore a page that is no longer available.
+            // The page may still be loading; onPageFinished will retry.
         }
     }
 
@@ -228,6 +227,18 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         Math.round(value * resources.displayMetrics.density)
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SETTINGS && resultCode == RESULT_OK) {
+            loadThemePreferences()
+            applyThemeToViews()
+            if (::webView.isInitialized) {
+                webView.post { applyThemeToWebPage() }
+            }
+        }
+    }
 
     override fun onBackPressed() {
         if (::webView.isInitialized && webView.canGoBack()) {
@@ -292,7 +303,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ARENA_URL = "https://arena.ai"
-        private const val PREFERENCES_NAME = "arena_theme"
-        private const val KEY_BACKGROUND_COLOR = "background_color"
+        private const val REQUEST_SETTINGS = 1001
     }
 }
