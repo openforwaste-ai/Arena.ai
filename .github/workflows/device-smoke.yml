@@ -1,6 +1,9 @@
 name: Arena device smoke test
 
 on:
+  push:
+    branches:
+      - arena/32ab4cf1-arena-ai
   workflow_dispatch:
 
 permissions:
