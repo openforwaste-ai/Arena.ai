@@ -30,3 +30,7 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    implementation("com.arthenica:ffmpeg-kit-full-gpl:6.0-2")
+}

@@ -1,6 +1,7 @@
 package ai.arena.app
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -75,6 +76,15 @@ class SettingsActivity : Activity() {
         }
         buildCustomSection(customSection)
         content.addView(customSection)
+
+        content.addView(makeLabel("Tools"))
+        val converterButton = Button(this).apply {
+            text = "Attachment converter"
+            setOnClickListener {
+                startActivity(Intent(this@SettingsActivity, ConverterActivity::class.java))
+            }
+        }
+        content.addView(converterButton)
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

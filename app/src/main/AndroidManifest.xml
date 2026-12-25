@@ -35,6 +35,13 @@
             android:label="Settings"
             android:theme="@style/Theme.Arena"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ConverterActivity"
+            android:exported="false"
+            android:label="Attachment converter"
+            android:theme="@style/Theme.Arena"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
